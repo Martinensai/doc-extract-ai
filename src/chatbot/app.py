@@ -105,6 +105,22 @@ with st.sidebar:
         st.rerun()
 
 # --- Main Chat Interface ---
+EXAMPLE_PROMPTS = [
+    "Donne-moi les noms de ceux qui ont signé le décret 2025-652",
+    "Qui est nommé président du Conseil d'administration et quelle est la durée du mandat ?",
+    "Quels ministères sont chargés de l'application du décret 2025-652 ?",
+]
+
+if not st.session_state.messages:
+    st.info(
+        "👋 **Nouveau ici ?** Choisissez un type et un numéro de document dans la barre latérale "
+        "(ex: `decret` / `2025-652`), puis cliquez sur un exemple ci-dessous ou posez votre propre question."
+    )
+    ex_cols = st.columns(len(EXAMPLE_PROMPTS))
+    for idx, ex_text in enumerate(EXAMPLE_PROMPTS):
+        if ex_cols[idx].button(f"💬 {ex_text}", key=f"example_btn_{idx}", use_container_width=True):
+            st.session_state.pending_prompt = ex_text
+
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
@@ -117,7 +133,10 @@ for msg in st.session_state.messages:
                     )
                     st.code(src["excerpt"], language="text")
 
-if prompt := st.chat_input("Posez votre question juridique ou financière..."):
+user_input = st.chat_input("Ex : Donne-moi les noms de ceux qui ont signé le décret 2025-652...")
+prompt = st.session_state.pop("pending_prompt", None) or user_input
+
+if prompt:
     if search_scope.startswith("Document spécifique") and not (selected_numero and selected_numero.strip()):
         st.error("Veuillez indiquer un numéro de document dans la barre latérale.")
     else:
