@@ -11,11 +11,13 @@
 
 ---
 
-## 🎯 Problématique & Solution
+## 🎯 Contexte, Problématique & Solution
 
-Les textes officiels (Journal Officiel, décrets du Secrétariat Général du Gouvernement `sgg.gouv.bj`, rapports réglementaires) sont souvent publiés sous forme de **PDF hétérogènes ou scannés**, difficiles à interroger rapidement sans risquer d'hallucinations LLM.
+À la suite des **Conseils des Ministres**, de nombreux documents officiels (décrets, lois, arrêtés, ordonnances, décisions, accords) sont publiés sur le portail du Secrétariat Général du Gouvernement (`sgg.gouv.bj`) sous forme de **PDF parfois scannés ou volumineux**.
 
-**DocuExtract AI** résout ce problème avec un pipeline RAG complet et autonome :
+Dans la pratique, lorsqu'on souhaite obtenir rapidement un **récapitulatif des informations clés d'un décret ou d'une loi** (personnes nommées, durée de mandat, ministères concernés, signataires, délais ou dispositions d'un article précis), il faut aller chercher le document en ligne, le télécharger et le parcourir page par page.
+
+**DocuExtract AI** propose un moteur **RAG (Retrieval-Augmented Generation)** autonome pour interroger directement les documents concernés en langage naturel et en extraire instantanément les informations vérifiées, sans risque d'hallucination :
 
 1. **Auto-Téléchargement à la demande** : si l'utilisateur pose une question sur un document non présent en interne (ex. `decret/2025-652` ou `loi/2025-18`), le moteur le télécharge automatiquement depuis `https://sgg.gouv.bj/doc/{type}-{numero}/download` (ou une URL PDF personnalisée).
 2. **Extraction Hybride PDF + OCR** : extraction native rapide via **PyMuPDF (`fitz`)**, avec bascule automatique par page vers un prétraitement **OpenCV** (niveaux de gris, débruitage, seuillage Otsu) + **Tesseract OCR** pour les pages scannées.
