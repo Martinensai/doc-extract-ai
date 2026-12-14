@@ -4,7 +4,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.40%2B-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
 [![ChromaDB](https://img.shields.io/badge/ChromaDB-Vector%20Store-orange)](https://www.trychroma.com/)
-[![Google Gemini](https://img.shields.io/badge/Google-Gemini%202.5%20Flash-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
+[![Google Gemini](https://img.shields.io/badge/Google-Gemini%203.5-4285F4?logo=google&logoColor=white)](https://ai.google.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 > **Système RAG (Retrieval-Augmented Generation) de bout en bout** pour l'ingestion automatique, l'extraction OCR, l'indexation hybride et l'interrogation sourcée de documents juridiques et financiers (décrets, lois, arrêtés, ordonnances, décisions, accords).
@@ -24,7 +24,7 @@ Les textes officiels (Journal Officiel, décrets du Secrétariat Général du Go
    - **Recherche Dense** : embeddings Gemini (`gemini-embedding-001`) stockés dans **ChromaDB** (similarité cosinus).
    - **Recherche Lexicale** : **BM25 (`BM25Okapi`)** avec normalisation des accents français pour capturer les références exactes (`Article 29-1`, `DCC 25-244`, noms propres).
    - **Fusion** : **Reciprocal Rank Fusion (RRF)** combinant les rangs denses et lexicaux.
-5. **Génération Contrôlée & Citations** : **Gemini 2.5 Flash** répond uniquement à partir des Top-K passages récupérés, avec citations explicites `[DECRET 2025-652 | Article 2 | p.2]` et affichage des scores dans l'interface.
+5. **Génération Contrôlée & Citations** : **Gemini 3.5 Flash-Lite** répond uniquement à partir des Top-K passages récupérés, avec citations explicites `[DECRET 2025-652 | Article 2 | p.2]` et affichage des scores dans l'interface.
 
 ---
 
@@ -48,7 +48,7 @@ flowchart TD
     end
 
     RRF --> TOPK[Top-K Chunks + Métadonnées]
-    TOPK --> LLM[Gemini 2.5 Flash\nPrompt Anti-Hallucination]
+    TOPK --> LLM[Gemini 3.5 Flash-Lite\nPrompt Anti-Hallucination]
     LLM --> OUT[Réponse Sourcée + Passages & Scores]
 ```
 

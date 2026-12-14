@@ -31,7 +31,7 @@ class Settings:
     """Application settings loaded from environment variables with sensible defaults."""
 
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
-    gemini_llm_model: str = os.getenv("GEMINI_LLM_MODEL", "gemini-2.5-flash")
+    gemini_llm_model: str = os.getenv("GEMINI_LLM_MODEL", "gemini-3.5-flash-lite")
     gemini_embedding_model: str = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
     sgg_base_url: str = os.getenv("SGG_BASE_URL", "https://sgg.gouv.bj/doc/")
     chunk_size: int = int(os.getenv("RAG_CHUNK_SIZE", "1000"))
@@ -47,7 +47,7 @@ def get_settings() -> Settings:
     load_dotenv(override=False)
     return Settings(
         gemini_api_key=os.getenv("GEMINI_API_KEY", ""),
-        gemini_llm_model=os.getenv("GEMINI_LLM_MODEL", "gemini-2.5-flash"),
+        gemini_llm_model=os.getenv("GEMINI_LLM_MODEL", "gemini-3.5-flash-lite"),
         gemini_embedding_model=os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001"),
         sgg_base_url=os.getenv("SGG_BASE_URL", "https://sgg.gouv.bj/doc/"),
     )
