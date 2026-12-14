@@ -1,136 +1,180 @@
-"""
-Ce script définit l'interface utilisateur (UI) de l'application Streamlit
-pour "DocuExtract Benin".
+"""Streamlit interface for DocuExtract AI (Hybrid Legal & Financial RAG Engine)."""
 
-Il permet à l'utilisateur de :
-1.  Sélectionner un type de document et entrer un numéro (barre latérale).
-2.  Charger le document. Si le document n'est pas dans la base de données,
-    l'application appelle un backend FastAPI (sur BACKEND_URL) pour
-    déclencher le pipeline ETL complet.
-3.  Afficher le contexte du document chargé (colonne 1).
-4.  Interagir avec un chatbot (alimenté par Gemini) qui répond aux
-    questions sur la base du contexte du document chargé (colonne 2).
-"""
-
-import streamlit as st
 import sys
 from pathlib import Path
-import requests
+
+import streamlit as st
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
-    sys.path.append(str(ROOT_DIR))
+    sys.path.insert(0, str(ROOT_DIR))
 
-from src.chatbot.sql_retriever import get_document_context
-from src.chatbot.llm_handler import get_gemini_response 
+from src.config import VALID_DOC_TYPES
+from src.ingestion.downloader import DocumentDownloadError
+from src.rag.engine import LegalRAGEngine
 
-st.set_page_config(page_title="DocuExtract Benin", layout="wide")
-st.title("Assistant Documentaire - Bénin 🇧🇯")
-st.markdown("Interrogez les documents officiels (décrets, lois, etc.)")
-
-st.sidebar.header("1. Charger un Document")
-DOC_TYPES = ["decret", "loi", "ordonnance", "decision", "arrete", "accord"]
-type_doc = st.sidebar.selectbox(
-    "Type de document", 
-    DOC_TYPES,
-    help="Sélectionnez le type de document que vous souhaitez analyser."
+st.set_page_config(
+    page_title="DocuExtract AI — Moteur RAG Juridique & OCR",
+    page_icon="⚖️",
+    layout="wide",
 )
-numero_doc = st.sidebar.text_input(
-    "Numéro du document", 
-    placeholder="ex: 2025-652",
-    help="Entrez le numéro complet du document (ex: 2024-1051, 2025-652)."
-)
+
+
+@st.cache_resource
+def get_rag_engine() -> LegalRAGEngine:
+    return LegalRAGEngine()
+
+
+engine = get_rag_engine()
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
-if "document_context" not in st.session_state:
-    st.session_state.document_context = None
 
-col1, col2 = st.columns([1, 1])
+st.title("⚖️ DocuExtract AI — Moteur RAG Juridique & Financier")
+st.caption(
+    "Posez une question sur un document officiel : s'il n'est pas encore en base, "
+    "le moteur le télécharge automatiquement, applique l'OCR, l'indexe dans ChromaDB + BM25 et répond avec citations."
+)
 
-BACKEND_URL = "http://localhost:8000/run-etl"
+# --- Sidebar: Configuration & Base Documentaire ---
+with st.sidebar:
+    st.header("📄 Document cible")
+    search_scope = st.radio(
+        "Périmètre de recherche",
+        ["Document spécifique (auto-téléchargement)", "Tous les documents indexés"],
+        index=0,
+    )
 
-with col1:
-    st.header("Document Actif")
-    
-    if st.sidebar.button("Charger le document"):
-        if not numero_doc:
-            st.sidebar.error("Veuillez entrer un numéro de document.")
-        else:
-            context = None
-            
-            with st.spinner(f"Recherche de {type_doc}/{numero_doc} dans la base de données..."):
-                context = get_document_context(type_doc, numero_doc)
-            
-            if context.startswith("Erreur:") and "n'a pas été trouvé" in context:
-                
-                with st.spinner(f"Document non trouvé. Veuillez patienter (1-2 min)..."):
-                    try:
-                        response = requests.post(
-                            BACKEND_URL,
-                            params={"type_doc": type_doc, "numero_doc": numero_doc},
-                            timeout=300 
-                        )
-                        
-                        if response.status_code == 200:
-                            with st.spinner("ETL terminé. Chargement du document..."):
-                                context = get_document_context(type_doc, numero_doc)
-                        else:
-                            context = f"Erreur: Le pipeline ETL a échoué: {response.json().get('detail')}"
+    selected_type = None
+    selected_numero = None
+    custom_url = None
 
-                    except requests.exceptions.ConnectionError:
-                        context = "Erreur: Le backend FastAPI ne répond pas."
-                    except requests.exceptions.ReadTimeout:
-                        context = "Erreur: L'ETL a pris trop de temps (plus de 5 minutes)."
-                    except Exception as e:
-                        context = f"Erreur imprévue: {e}"
-
-            if context.startswith("Erreur:"):
-                st.error(context)
-                st.session_state.document_context = None
-                st.session_state.messages = [] 
-            else:
-                st.success(f"Document {type_doc}/{numero_doc} chargé !")
-                st.session_state.document_context = context
-                st.session_state.document_name = f"{type_doc}/{numero_doc}"
-                st.session_state.messages = [{
-                    "role": "assistant", 
-                    "content": f"Bonjour ! Je suis prêt à répondre à vos questions sur le document {numero_doc}."
-                }]
-
-    if st.session_state.document_context:
-        st.subheader(f"Détails pour : {st.session_state.document_name}")
-        st.text_area(
-            "Contenu du document", 
-            st.session_state.document_context, 
-            height=500
+    if search_scope.startswith("Document spécifique"):
+        selected_type = st.selectbox("Type de document", VALID_DOC_TYPES, index=0)
+        selected_numero = st.text_input(
+            "Numéro du document",
+            value="2025-652",
+            placeholder="ex: 2025-652, 2025-18, 2025-578",
+        )
+        custom_url = st.text_input(
+            "URL PDF personnalisée (optionnel)",
+            placeholder="Laisser vide pour sgg.gouv.bj",
         )
 
-with col2:
-    st.header("Chatbot")
-    
-    for message in st.session_state.messages:
-        with st.chat_message(message["role"]):
-            st.markdown(message["content"])
+        if st.button("📥 Pré-indexer ce document", use_container_width=True):
+            if not selected_numero.strip():
+                st.error("Veuillez saisir un numéro de document.")
+            else:
+                with st.status(f"Indexation de {selected_type}/{selected_numero}...", expanded=True) as status:
+                    try:
+                        info = engine.ensure_document_indexed(
+                            type_doc=selected_type,
+                            numero_doc=selected_numero,
+                            custom_url=custom_url or None,
+                            progress_callback=lambda msg: st.write(f"• {msg}"),
+                        )
+                        status.update(
+                            label=f"✅ {info.get('doc_id')} prêt ({info.get('chunk_count', 0)} chunks)",
+                            state="complete",
+                        )
+                    except (ValueError, DocumentDownloadError, Exception) as exc:
+                        status.update(label="❌ Échec de l'indexation", state="error")
+                        st.error(str(exc))
 
-    if prompt := st.chat_input("Posez votre question ici..."):
-        if not st.session_state.document_context:
-            st.error("Veuillez d'abord charger un document avant de poser une question.")
-        else:
-            st.session_state.messages.append({"role": "user", "content": prompt})
-            with st.chat_message("user"):
-                st.markdown(prompt)
+    st.divider()
+    st.subheader("⚙️ Paramètres RAG")
+    top_k = st.slider("Passages récupérés (Top-K RRF)", min_value=2, max_value=10, value=5)
 
-            with st.chat_message("assistant"):
-                with st.spinner("Réflexion..."):
-                    response = get_gemini_response(
-                        context=st.session_state.document_context,
-                        chat_history=st.session_state.messages[:-1], 
-                        user_question=prompt
+    if engine.generator.is_configured:
+        st.success(f"Gemini LLM actif (`{engine.generator.model_name}`)")
+    else:
+        st.warning("`GEMINI_API_KEY` manquante dans `.env` (retrieval actif, génération désactivée).")
+    st.caption(f"Embeddings : `{engine.embedding_service.backend_name}`")
+
+    st.divider()
+    st.subheader("📚 Documents indexés")
+    indexed_docs = engine.vector_store.list_documents()
+    if not indexed_docs:
+        st.info("Aucun document indexé pour l'instant. Posez une question pour déclencher l'ingestion automatique.")
+    else:
+        for doc in indexed_docs:
+            st.markdown(f"- **`{doc['doc_id']}`** ({doc.get('chunk_count', '?')} chunks)")
+
+    if st.button("🗑️ Effacer la conversation", use_container_width=True):
+        st.session_state.messages = []
+        st.rerun()
+
+# --- Main Chat Interface ---
+for msg in st.session_state.messages:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
+        if msg.get("sources"):
+            with st.expander(f"🔎 Sources & Passages RAG ({len(msg['sources'])} extraits)"):
+                for idx, src in enumerate(msg["sources"], start=1):
+                    st.markdown(
+                        f"**{idx}. `{src['doc_id']}` — {src['article']} (p.{src['page_start']})** "
+                        f"| RRF: `{src['rrf_score']:.4f}` · Dense: `{src['dense_score']:.3f}` · BM25: `{src['bm25_score']:.2f}`"
                     )
-                    st.markdown(response)
-            
-            st.session_state.messages.append({"role": "assistant", "content": response})
-    
-    elif not st.session_state.document_context:
-        st.info("Chargez un document dans la barre latérale pour commencer à chatter.")
+                    st.code(src["excerpt"], language="text")
+
+if prompt := st.chat_input("Posez votre question juridique ou financière..."):
+    if search_scope.startswith("Document spécifique") and not (selected_numero and selected_numero.strip()):
+        st.error("Veuillez indiquer un numéro de document dans la barre latérale.")
+    else:
+        st.session_state.messages.append({"role": "user", "content": prompt})
+        with st.chat_message("user"):
+            st.markdown(prompt)
+
+        with st.chat_message("assistant"):
+            with st.status("Pipeline RAG en cours...", expanded=True) as status:
+                try:
+                    rag_res = engine.ask(
+                        question=prompt,
+                        type_doc=selected_type if search_scope.startswith("Document spécifique") else None,
+                        numero_doc=selected_numero if search_scope.startswith("Document spécifique") else None,
+                        custom_url=(custom_url or None) if search_scope.startswith("Document spécifique") else None,
+                        chat_history=st.session_state.messages[:-1],
+                        top_k=top_k,
+                        progress_callback=lambda msg: st.write(f"• {msg}"),
+                    )
+                    status.update(
+                        label=f"✅ Réponse générée en {rag_res.latency_ms} ms",
+                        state="complete",
+                        expanded=False,
+                    )
+                except (ValueError, DocumentDownloadError, Exception) as exc:
+                    status.update(label="❌ Erreur lors du traitement", state="error")
+                    st.error(str(exc))
+                    st.stop()
+
+            st.markdown(rag_res.answer)
+
+            serialized_sources = [
+                {
+                    "doc_id": c.metadata.get("doc_id", ""),
+                    "article": c.metadata.get("article", ""),
+                    "page_start": c.metadata.get("page_start", 1),
+                    "rrf_score": c.rrf_score,
+                    "dense_score": c.dense_score,
+                    "bm25_score": c.bm25_score,
+                    "excerpt": c.text,
+                }
+                for c in rag_res.retrieved_chunks
+            ]
+
+            if serialized_sources:
+                with st.expander(f"🔎 Sources & Passages RAG ({len(serialized_sources)} extraits)"):
+                    for idx, src in enumerate(serialized_sources, start=1):
+                        st.markdown(
+                            f"**{idx}. `{src['doc_id']}` — {src['article']} (p.{src['page_start']})** "
+                            f"| RRF: `{src['rrf_score']:.4f}` · Dense: `{src['dense_score']:.3f}` · BM25: `{src['bm25_score']:.2f}`"
+                        )
+                        st.code(src["excerpt"], language="text")
+
+            st.session_state.messages.append(
+                {
+                    "role": "assistant",
+                    "content": rag_res.answer,
+                    "sources": serialized_sources,
+                }
+            )

@@ -1,77 +1,24 @@
-# ------------------------------------
-# 1. Dossiers de Données et Fichiers Bruts
-# ------------------------------------
-data/raw/
-data/processed/
-data/embeddings/ # Base vectorielle (FAISS ou ChromaDB)
+# Données & Index Vectoriel
+data/chroma_db/
+data/registry.json
+data/embeddings/
 
-# Ignorer tous les documents, images et archives
-*.pdf          # Documents PDF (fichiers bruts)
-*.doc
-*.docx
-*.xls
-*.xlsx
-*.csv
-*.parquet
-*.zip
-*.json
-*.env
-# Images
-*.jpg
-*.jpeg
-*.png
-*.gif
-*.bmp
-*.txt     
-
-# ------------------------------------
-# 2. Environnement et Dépendances Python
-# ------------------------------------
-# Virtual Environments
+# Environnements Python
 .venv/
 venv/
 env/
 __pycache__/
 *.pyc
-*.egg
+*.pyo
+.pytest_cache/
 .mypy_cache/
 
-# Gestionnaires de paquets
-pip-log.txt
-pip-delete-this-arg-in-cli.log
-poetry.lock
-.env # Variables d'environnement
-
-# ------------------------------------
-# 3. Technologies Spécifiques au Projet
-# ------------------------------------
-# Logs
+# Secrets & Logs
+.env
 *.log
 
-# Docker [cite: 37]
-# Ignorer le volume de données (Postgres / ChromaDB / Streamlit)
-docker-compose.yml
-!docker-compose.prod.yml 
-*.env # Fichiers de variables d'environnement pour Docker
-
-# PyMuPDF/spaCy/HuggingFace 
-# Modèles locaux (téléchargés)
-models/
-
-# Streamlit
-.streamlit/
-
-# ------------------------------------
-# 4. IDE et OS Files
-# ------------------------------------
-# macOS
+# OS / IDE
 .DS_Store
-
-# Windows
-Thumbs.db   
-
-# JetBrains/PyCharm
+Thumbs.db
 .idea/
-
-# VS Code
 .vscode/
